@@ -1,0 +1,55 @@
+from datetime import datetime
+import os
+
+form networksecurity.constant.training_pipeline import ARTIFACT_DIR
+
+print(f"Current working directory: {os.getcwd()}")
+current_time_stamp = f"{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}"
+ARTIFACT_DIR = os.path.join(ARTIFACT_DIR, current_time_stamp)
+class TrainingPipelineConfig:
+    def __init__(self):
+        self.artifact_dir = ARTIFACT_DIR
+    
+
+class DataIngestionConfig:
+    def __init__(self, 
+                 database_name: str,
+                 collection_name: str,
+                 feature_store_dir: str,
+                 ingested_dir: str):
+        self.database_name = database_name
+        self.collection_name = collection_name
+        self.feature_store_dir = os.path.join(ARTIFACT_DIR, feature_store_dir)
+        self.ingested_dir = os.path.join(ARTIFACT_DIR, ingested_dir)
+        self.train_test_split_ratio = 0.2
+        self.train_file_path = os.path.join(self.ingested_dir, "train.csv")
+        self.test_file_path = os.path.join(self.ingested_dir, "test.csv")
+        
+class ConfigEntity:
+    def __init__(self, 
+                 data_ingestion_config: dict,
+                 data_validation_config: dict,
+                 data_transformation_config: dict,
+                 model_trainer_config: dict,
+                 model_evaluation_config: dict,
+                 model_pusher_config: dict):
+        self.data_ingestion_config = data_ingestion_config
+        self.data_validation_config = data_validation_config
+        self.data_transformation_config = data_transformation_config
+        self.model_trainer_config = model_trainer_config
+        self.model_evaluation_config = model_evaluation_config
+        self.model_pusher_config = model_pusher_config
+
+class DataValidationConfig:
+    def __init__(self,training_pipeline_config: TrainingPipelineConfig):
+        self.data_validation_dir = os.path.join(training_pipeline_config.artifact_dir, "data_validation")
+        self.validated_dir = os.path.join(self.data_validation_dir, "validated")
+        self.invalid_dir = os.path.join(self.data_validation_dir, "invalid")
+        self.drift_report_dir = os.path.join(self.data_validation_dir, "drift_report")
+        self.drift_report_file_path = os.path.join(self.drift_report_dir, "report.yaml")
+        self.drift_report_file_path = os.path.join(
+            self.drift_report_dir,
+            training_pipeline.DATA_VALIDATION_DRIFT_REPORT_DIR,
+            training_pipeline.DATA_VALIDATION_DRIFT_REPORT_FILE_NAME,
+        )
+        

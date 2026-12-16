@@ -1,8 +1,10 @@
 python-dotenv
 pandas 
 numpy
-pymongo
+pymongo[srv]==3.12.1
 certifi
 requests
+scikit-learn
+
 
 ## -e .

@@ -7,8 +7,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 MONGO_DB_URL = os.getenv("MONGO_DB_URL")
-
-print(f"MongoDB URL: {MONGO_DB_URL}")
+if not MONGO_DB_URL:
+    raise RuntimeError("MONGO_DB_URL is not set in the environment or .env file.")
 
 
 import certifi
@@ -57,7 +57,7 @@ class NetworkDataExtract():
             raise NetworkSecurityException(e, sys)
 
 if __name__ == "__main__":
-    FILE_PATH = "Network_Data\phisingData.csv"
+    FILE_PATH = r"Network_Data\phisingData.csv"
     DATABASE = "HITENAI"
     COLLECTION = "NetworkData"
     networkobj = NetworkDataExtract()
