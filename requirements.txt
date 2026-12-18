@@ -6,6 +6,9 @@ certifi
 requests
 scikit-learn
 mlflow
+dagshub
+fastapi
+uvicorn
 
 
 ## -e .

@@ -13,6 +13,13 @@ from networksecurity.utils.main_utils.utils import load_numpy_array_data
 from networksecurity.utils.ml_utils.metric.classification_metric import get_classification_score
 
 
+import mlflow
+
+import dagshub
+
+dagshub.init(repo_name="NetworkSecurity", username="hiten95", mlflow = True)
+
+
 class ModelTrainer:
     def __init__(self, model_trainer_config, data_transformation_artifact):
         try:
@@ -94,7 +101,7 @@ class ModelTrainer:
         
         self.track_mlflow(best_model, classification_test_metric)
         
-        
+
 
 
 
@@ -109,6 +116,11 @@ class ModelTrainer:
 
         Network_Model = NetworkModel(preprocessor=preprocessor, model=models[best_model_name])
         save_object(file_path=self.model_trainer_config.trained_model_file_path, obj=Network_Model)
+        
+        os.makedirs("final_model", exist_ok=True)
+        save_object("final_model/model.pkl", best_model)
+        save_object("final_model/preprocessor.pkl", preprocessor)
+        
 
         ## model trainer artifact
         Model_trainer_artifact = ModelTrainerArtifact(
