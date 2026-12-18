@@ -30,6 +30,15 @@ if __name__ == "__main__":
         logging.info("Data transformation completed")
         print(data_transformation_artifact)
         
+
+
+        logging.info("All components executed successfully")    
+        model_trainer_config = ModelTrainerConfig(training_pipeline_config)
+        model_trainer = ModelTrainer(model_trainer_config, data_transformation_artifact)
+        model_report = model_trainer.train_model(x_train=data_transformation_artifact.transformed_train_file_path, y_train=data_transformation_artifact.transformed_test_file_path, x_test=data_transformation_artifact.transformed_train_file_path, y_test=data_transformation_artifact.transformed_test_file_path)
+
+        logging.info(f"Model training completed. Model report: {model_report}")
+        
     except Exception as e:
         raise NetworkSecurityException(e, sys) from e
         
