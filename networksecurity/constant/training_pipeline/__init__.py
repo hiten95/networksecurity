@@ -41,4 +41,20 @@ DATA_VALIDATION_INVALID_DIR = "invalid"
 DATA_VALIDATION_DRIFT_REPORT_DIR = "drift_report"
 DATA_VALIDATION_DRIFT_REPORT_FILE_NAME = "report.yaml"
 
+"""
+Data Transformation related contant start with DATA_TRANSFORMATION VAR NAME
+
+"""
+DATA_TRANSFORMATION_DIR_NAME = "data_transformation"
+DATA_TRANSFORMATION_TRANSFORMED_TRAIN_DIR = "transformed_train"
+DATA_TRANSFORMATION_TRANSFORMED_TEST_DIR = "transformed_test"
+DATA_TRANSFORMATION_PREPROCESSED_OBJECT_FILE_NAME = "preprocessed_object.pkl"
+
+
+### knn inputer class to remove nan values  
+DATA_TRANSFORMATION_IMPUTER_PARAMS: dict = {
+    "missing_values": np.nan,
+    "n_neighbors": 3,
+    "weights": "uniform",
+}
 

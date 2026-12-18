@@ -53,3 +53,10 @@ class DataValidationConfig:
             training_pipeline.DATA_VALIDATION_DRIFT_REPORT_FILE_NAME,
         )
         
+class DataTransformationConfig:
+    def __init__(self,training_pipeline_config: TrainingPipelineConfig):
+        self.data_transformation_dir = os.path.join(training_pipeline_config.artifact_dir, "data_transformation")
+        self.transformed_train_dir = os.path.join(self.data_transformation_dir, "transformed_train")
+        self.transformed_train_file_path = os.path.join(self.transformed_train_dir, training_pipeline.TRAIN_FILE_NAME.replace(".csv", ".npy"))
+        self.transformed_test_dir = os.path.join(self.data_transformation_dir, "transformed_test",training_pipeline.TEST_FILE_NAME.replace(".csv", ".npy"))
+        self.preprocessed_object_file_path = os.path.join(self.data_transformation_dir, "preprocessed_object.pkl",training_pipeline.PREPROCESSED_OBJECT_FILE_NAME)
