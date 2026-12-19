@@ -7,9 +7,12 @@ print(f"Current working directory: {os.getcwd()}")
 current_time_stamp = f"{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}"
 ARTIFACT_DIR = os.path.join(ARTIFACT_DIR, current_time_stamp)
 class TrainingPipelineConfig:
-    def __init__(self):
-        self.artifact_dir = ARTIFACT_DIR
-    
+    def __init__(self,timestamp = datetime.now():
+        timestamp = timestamp.strftime("%Y-%m-%d_%H-%M-%S")
+        self.pipeline_name = training_pipeline.PIPELINE_NAME
+        self.artifact_dir = os.path.join(self.artifact_name,timestamp)
+        self.model_dir = os.path.join("final_model")
+        self.timestamp = timestamp
 
 class DataIngestionConfig:
     def __init__(self, 

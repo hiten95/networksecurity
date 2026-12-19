@@ -29,7 +29,7 @@ class TrainingPipeline:
     def __init__(self, training_pipeline_config):
         try:
             self.training_pipeline_config = TrainingPipelineConfig()
-
+            self.s3_sync = S3Sync()
 
 
     def start_data_ingestion(self):
@@ -79,7 +79,23 @@ class TrainingPipeline:
             return model_report
         except Exception as e:
             raise NetworkSecurityException(e, sys) from e
+# local to s3
+    def sync_artifacts_dir_to_s3(self):
+        try:
+            aws_bucket_url = f"s3://{self.training_pipeline_config.artifact_bucket_name}/{self.training_pipeline_config.artifact_bucket_key}"
+            self.s3_sync.sync_folder_to_s3(folder=self.training_pipeline_config.artifact_dir, aws_bucket_url=aws_bucket_url)
+        except Exception as e:
+            raise NetworkSecurityException(e, sys) from e
+# local to s3 final model 
+    def sync_saved_model_dir_to_s3(self):
+        try:
+            aws_bucket_url = f"s3://{self.training_pipeline_config.saved_model_bucket_name}/{self.training_pipeline_config.saved_model_bucket_key}"
+            self.s3_sync.sync_folder_to_s3(folder=self.training_pipeline_config.saved_model_dir, aws_bucket_url=aws_bucket_url)
+        except Exception as e:
+            raise NetworkSecurityException(e, sys) from e
+
         
+
     def run_pipeline(self):
         try:
             data_ingestion_artifact = self.start_data_ingestion()
