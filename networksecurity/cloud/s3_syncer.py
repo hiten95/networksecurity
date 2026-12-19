@@ -1,10 +1,17 @@
+import subprocess
+from pathlib import Path
 
-import os
+
 class S3Sync:
-    def sync_folder_to_s3(self,folder,aws_bucket_url):
-        command = f"aws s3 sync {folder} {aws_bucket_url}"
-        os.system(command)
+    @staticmethod
+    def _sync(folder: str | Path, url: str, *, download: bool = False):
+        if not url.startswith("s3://") or not url[5:].strip("/"):
+            raise ValueError("Expected an S3 bucket URL")
+        paths = [url, str(folder)] if download else [str(folder), url]
+        subprocess.run(["aws", "s3", "sync", *paths], check=True)
 
-    def sync_folder_from_s3(self,aws_bucket_url,folder):
-        command = f"aws s3 sync {aws_bucket_url} {folder}"
-        os.system(command)
+    def sync_folder_to_s3(self, folder, aws_bucket_url):
+        self._sync(folder, aws_bucket_url)
+
+    def sync_folder_from_s3(self, aws_bucket_url, folder):
+        self._sync(folder, aws_bucket_url, download=True)

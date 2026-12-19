@@ -1,20 +1,26 @@
-import sys
-from networksecurity.logging.logger import logger
+import re
+
+_URI = re.compile(r"mongodb(?:\+srv)?://\S+", re.IGNORECASE)
+
+
+def redact(message: str) -> str:
+    return _URI.sub("[MongoDB URI redacted]", message)
+
+
 class NetworkSecurityException(Exception):
-    def __init__(self, error_message , error_details:sys):
-        self.error_message = error_message
-        _,_,exc_tb = error_details.exc_info()
+    """Preserve the original failure location across pipeline stages."""
 
-        self.lineno = exc_tb.tb_lineno
-        self.filename = exc_tb.tb_frame.f_code.co_filename
-
-    def __str__(self):
-        return f"Error occurred in script: [{self.filename}] at line number: [{self.lineno}] with error message: [{self.error_message}]"
-        
-if __name__ == "__main__":
-    try:
-        logger.info("This is a test log message.")
-        a = 1/0
-        print(a)
-    except Exception as e:
-        raise NetworkSecurityException(e, sys)
+    def __init__(self, error_message: Exception | str, error_details=None):
+        if isinstance(error_message, NetworkSecurityException):
+            self.filename = error_message.filename
+            self.lineno = error_message.lineno
+            self.error_message = error_message.error_message
+        else:
+            tb = getattr(error_message, "__traceback__", None)
+            while tb and tb.tb_next:
+                tb = tb.tb_next
+            self.filename = tb.tb_frame.f_code.co_filename if tb else None
+            self.lineno = tb.tb_lineno if tb else None
+            self.error_message = redact(str(error_message))
+        location = f"{self.filename}:{self.lineno}: " if self.filename else ""
+        super().__init__(location + self.error_message)

@@ -1,58 +1,77 @@
-name: workflow
-
+name: PhishGuard
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
+  schedule:
+    - cron: '17 5 1 * *'
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Request protected deployment to an existing EC2 host
+        type: boolean
+        default: false
 
+permissions:
+  contents: read
 
 jobs:
   integration:
-    name: Continuous Integration
+    if: github.event_name != 'schedule' || vars.ENABLE_RETRAINING == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-
-      - name: Lint code
-        run: echo "Linting repository"
-
-      - name: Run unit tests
-        run: echo "Running unit tests"
-
-  build-and-push-ecr-image:
-    name: Continuous Delivery
-    needs: integration
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-      - name: Install Utilities
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y jq unzip
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v2
+      - uses: actions/checkout@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
-
-      - name: Login to Amazon ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v1
-      
-      - name: Build, tag , and push image to amazon ecr
-        id : build-image
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: networksecurity
-          IMAGE_TAG: latest
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.11.23'
+      - run: uv sync --locked --python 3.13
+      - run: uv run --locked ruff check networksecurity tests ops *.py
+      - name: Train isolated candidate and enforce quality thresholds
         run: |
-          # Build the Docker container and 
-          # push it to Amazon ECR so that it can be deployed to Amazon ECS
-          # be deployed to ECS.
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-          echo ":set-output name=image-uri::$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          uv run --locked python build_candidate.py
+          test ! -e final_model
+          cp -r candidates/*/final_model final_model
+          cat final_model/dashboard.yaml
+      - run: uv run --locked python -m pytest -q
+      - name: Smoke test locked production image
+        run: |
+          docker build -t phishguard:tested .
+          docker run -d --name test-api --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:8080:8000 phishguard:tested
+          python3 ops/smoke.py http://127.0.0.1:8080
+      - name: Package tested image for manual release
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main' && vars.ENABLE_AWS_DEPLOY == 'true'
+        run: |
+          docker save phishguard:tested | gzip > image.tar.gz
+          sha256sum image.tar.gz > checksum.txt
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main' && vars.ENABLE_AWS_DEPLOY == 'true'
+        with:
+          name: tested-image
+          path: |
+            image.tar.gz
+            checksum.txt
+          retention-days: 1
+          compression-level: 0
+  deploy:
+    needs: integration
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main' && vars.ENABLE_AWS_DEPLOY == 'true'
+    runs-on: [self-hosted, linux, x64, phishguard-ec2]
+    environment: production
+    timeout-minutes: 10
+    concurrency: phishguard-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-image
+      - name: Deploy tested image with rollback
+        run: |
+          sha256sum -c checksum.txt
+          docker load -i image.tar.gz
+          bash ops/release.sh "$(docker image inspect phishguard:tested --format '{{.Id}}')"

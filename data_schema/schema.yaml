@@ -22,4 +22,11 @@ columns:
   - RightClick: int64
   - popUpWidnow: int64
   - Iframe: int64
-  
+  - age_of_domain: int64
+  - DNSRecord: int64
+  - web_traffic: int64
+  - Page_Rank: int64
+  - Google_Index: int64
+  - Links_pointing_to_page: int64
+  - Statistical_report: int64
+  - Result: int64

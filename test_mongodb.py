@@ -1,11 +1,24 @@
-from pymongo import MongoClient
+from pymongo.errors import PyMongoError
 
-uri = "mongodb+srv://donh4347_db_user:hkdon123@cluster0.pn1situ.mongodb.net/?compressors=zlib"
-client = MongoClient(uri)
-try:
-    client.admin.command("ping")
-    print("Connected successfully")
-    client.close()
+from networksecurity.entity.config_entity import DataIngestionConfig, TrainingPipelineConfig
+from networksecurity.mongodb import diagnostic, mongo_client
 
-except Exception as e:
-    raise Exception("The following error occurred: ", e)
+
+def main():
+    try:
+        with mongo_client() as client:
+            client.admin.command("ping")
+            print("MongoDB ping passed.")
+            config = DataIngestionConfig(TrainingPipelineConfig())
+            collection = client[config.database_name][config.collection_name]
+            if collection.find_one({}, {"_id": 1}) is None:
+                raise SystemExit(
+                    "Collection is empty or missing. Check database and collection names."
+                )
+            print("Configured collection is readable and contains data.")
+    except PyMongoError as exc:
+        raise SystemExit(diagnostic(exc)) from None
+
+
+if __name__ == "__main__":
+    main()

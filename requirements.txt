@@ -1,14 +1,2 @@
-python-dotenv
-pandas 
-numpy
-pymongo[srv]==3.12.1
-certifi
-requests
-scikit-learn
-mlflow
-dagshub
-fastapi
-uvicorn
-
-
-## -e .
+# Compatibility for pip. Use uv sync --locked for reproducible installs.
+.

@@ -1,156 +1,115 @@
-import os
-import sys
+from dataclasses import asdict
 
-from networksecurity.exception.exception import NetworkSecurityException
-from networksecurity.logging.logger import logging
+import pandas as pd
+from sklearn.ensemble import AdaBoostClassifier, GradientBoostingClassifier, RandomForestClassifier
+from sklearn.impute import SimpleImputer
+from sklearn.inspection import permutation_importance
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+from sklearn.pipeline import Pipeline
+from sklearn.tree import DecisionTreeClassifier
 
-from networksecurity.utils.ml_utils.model.estimator import NetworkModel
-
-from networksecurity.utils.main_utils.utils import save_object, load_object
-
-from networksecurity.utils.main_utils.utils import load_numpy_array_data
-
+from networksecurity.components.schema import read_csv
+from networksecurity.constant.training_pipeline import (
+    DATA_TRANSFORMATION_IMPUTER_PARAMS,
+    MODEL_FILE_NAME,
+    PREPROCESSOR_FILE_NAME,
+    TARGET_COLUMN,
+)
+from networksecurity.dashboard import publish_metadata
+from networksecurity.entity.artifact_entity import ModelTrainerArtifact
+from networksecurity.utils.main_utils.utils import evaluate_models, save_object, write_yaml_file
 from networksecurity.utils.ml_utils.metric.classification_metric import get_classification_score
 
 
-import mlflow
-
-import dagshub
-
-dagshub.init(repo_name="NetworkSecurity", username="hiten95", mlflow = True)
+def candidates():
+    estimators = {
+        "RandomForest": (
+            RandomForestClassifier(n_estimators=120, random_state=42, n_jobs=2),
+            {"max_features": ["sqrt", 0.5], "min_samples_leaf": [1, 3]},
+        ),
+        "DecisionTree": (
+            DecisionTreeClassifier(random_state=42),
+            {"max_depth": [8, None], "min_samples_leaf": [1, 5]},
+        ),
+        "GradientBoosting": (
+            GradientBoostingClassifier(random_state=42),
+            {"n_estimators": [80, 150], "max_depth": [2, 3]},
+        ),
+        "LogisticRegression": (LogisticRegression(max_iter=1000), {"alpha": [10.0, 1.0, 0.1]}),
+        "AdaBoost": (
+            AdaBoostClassifier(random_state=42),
+            {"n_estimators": [50, 100], "learning_rate": [0.5, 1.0]},
+        ),
+    }
+    models, grids = {}, {}
+    for name, (model, grid) in estimators.items():
+        models[name] = Pipeline(
+            [
+                ("imputer", SimpleImputer(**DATA_TRANSFORMATION_IMPUTER_PARAMS)),
+                ("classifier", model),
+            ]
+        )
+        grids[name] = {f"classifier__{k}": v for k, v in grid.items()}
+    return models, grids
 
 
 class ModelTrainer:
     def __init__(self, model_trainer_config, data_transformation_artifact):
-        try:
-            self.model_trainer_config = model_trainer_config
-            self.data_transformation_artifact = data_transformation_artifact
-        except Exception as e:
-            raise NetworkSecurityException(e, sys) from e
-
-    def track_mlflow(self, best_model, classification_train_metric):
-        import mlflow
-        import mlflow.sklearn
-
-        mlflow.set_tracking_uri("http://localhost:5000")
-        mlflow.set_experiment("NetworkSecurity")
-
-        with mlflow.start_run():
-            mlflow.log_param("model", best_model.__class__.__name__)
-            mlflow.log_metric("train_accuracy", classification_train_metric.accuracy)
-            mlflow.log_metric("train_precision", classification_train_metric.precision)
-            mlflow.log_metric("train_recall", classification_train_metric.recall)
-            mlflow.log_metric("train_f1_score", classification_train_metric.f1_score)
-
-            # Log the model
-            mlflow.sklearn.log_model(best_model, "model")
-    
-    def train_model(self, x_train, y_train, x_test, y_test):
-        models = {
-            "RandomForest": RandomForestClassifier(verbose=1),
-            "DecisionTree": DecisionTreeClassifier(),
-            "GradientBoosting": GradientBoostingClassifier(),
-            "LogisticRegression": LogisticRegression(),
-            "AdaBoost": AdaBoostClassifier(),
-        } 
-        params = {
-            "DecisionTree": {
-                
-                'criterion': ['gini', 'entropy'],
-                'splitter': ['best', 'random'],
-                'max_features': ['auto', 'sqrt', 'log2'],
-            },
-            "RandomForest": {
-                'n_estimators': [50, 100, 200],
-                'criterion': ['gini', 'entropy'],
-                'max_features': ['auto', 'sqrt', 'log2'],
-            },
-            "GradientBoosting": {
-                'learning_rate': [0.01, 0.1, 0.2],
-                'n_estimators': [100, 200, 300],
-                'subsample': [0.8, 0.9, 1.0],
-            },
-            "LogisticRegression": {
-                'penalty': ['l1', 'l2', 'elasticnet', 'none'],
-                'C': [0.01, 0.1, 1, 10],
-                'solver': ['newton-cg', 'lbfgs', 'liblinear', 'sag', 'saga'],
-            },
-            "AdaBoost": {
-                'n_estimators': [50, 100, 200],
-                'learning_rate': [0.01, 0.1, 1],
-            }
-        }
-        model_report: dict = evaluate_models(x_train=x_train, y_train=y_train, x_test=x_test, y_test=y_test, models=models, params=params)
-        return model_report
-
-        ## to get best model score from dict
-        best_model_score = max(sorted(model_report.values()), key=lambda x: x['test_model_score'].f1_score)
-
-        best_model_name = list(model_report.keys())[list(model_report.values()).index(best_model_score)]
-        best_model = models[best_model_name]
-
-        y_train_pred = models[best_model_name].predict(x_train)
-        y_test_pred = models[best_model_name].predict(x_test)
-
-        classification_train_metric = get_classification_score(y_true=y_train, y_pred=y_train_pred)
-        
-        ## track the mlflow
-        self.track_mlflow(best_model, classification_train_metric)
-        y_test_pred = models[best_model_name].predict(x_test)
-        classification_test_metric = get_classification_score(y_true=y_test, y_pred=y_test_pred)
-        
-        self.track_mlflow(best_model, classification_test_metric)
-        
-
-
-
-
-
-
-
-
-        preprocessor = load_object(file_path=self.data_transformation_artifact.preprocessed_object_file_path)
-
-        model_dir_path = os.path.dirname(self.model_trainer_config.trained_model_file_path)
-        os.makedirs(model_dir_path, exist_ok=True)
-
-        Network_Model = NetworkModel(preprocessor=preprocessor, model=models[best_model_name])
-        save_object(file_path=self.model_trainer_config.trained_model_file_path, obj=Network_Model)
-        
-        os.makedirs("final_model", exist_ok=True)
-        save_object("final_model/model.pkl", best_model)
-        save_object("final_model/preprocessor.pkl", preprocessor)
-        
-
-        ## model trainer artifact
-        Model_trainer_artifact = ModelTrainerArtifact(
-            trained_model_file_path=self.model_trainer_config.trained_model_file_path,
-            train_metric_artifact=classification_train_metric,
-            test_metric_artifact=classification_test_metric
-        )
-
-
+        self.config = model_trainer_config
+        self.data = data_transformation_artifact
 
     def initiate_model_trainer(self):
-        try:
-            train_file_path = self.data_transformation_artifact.transformed_train_file_path
-            test_file_path = self.data_transformation_artifact.transformed_test_file_path
+        # Use pre-imputation data so each fold learns its own fill values.
+        train = read_csv(self.data.valid_train_file_path)
+        test = read_csv(self.data.valid_test_file_path)
+        y_train, y_test = train.pop(TARGET_COLUMN), test.pop(TARGET_COLUMN)
+        if not train.merge(test, how="inner", on=list(train.columns)).empty:
+            raise ValueError("Training and holdout data overlap")
+        if y_train.value_counts().min() < 5 or y_train.nunique() != 2 or y_test.nunique() != 2:
+            raise ValueError("Need both classes and five training rows per class")
+        models, grids = candidates()
+        scores = evaluate_models(train, y_train, models, grids)
+        name = max(scores, key=lambda key: scores[key]["cv_f1"])
+        pipeline = models[name]
+        predicted = pipeline.predict(test)
+        train_metrics = get_classification_score(y_train, pipeline.predict(train))
+        test_metrics = get_classification_score(y_test, predicted)
+        report = {
+            "winner": name,
+            "scoring": "macro F1",
+            "folds": 5,
+            "seed": 42,
+            "train_rows": len(train),
+            "test_rows": len(test),
+            "models": scores,
+            "train": asdict(train_metrics),
+            "test": asdict(test_metrics),
+            "accuracy": float(accuracy_score(y_test, predicted)),
+            "labels": [-1, 1],
+            "confusion_matrix": confusion_matrix(y_test, predicted, labels=[-1, 1]).tolist(),
+            "classification": classification_report(
+                y_test, predicted, output_dict=True, zero_division=0
+            ),
+        }
+        config = self.config
+        out = config.model_trainer_dir
+        write_yaml_file(out / "evaluation.yaml", report)
+        save_object(config.trained_model_file_path, pipeline)
+        importance = permutation_importance(
+            pipeline, test, y_test, n_repeats=5, scoring="f1_macro", random_state=42
+        )
+        pd.DataFrame(
+            {
+                "feature": test.columns,
+                "mean_drop": importance.importances_mean,
+                "std": importance.importances_std,
+            }
+        ).sort_values("mean_drop", ascending=False).to_csv(out / "importance.csv", index=False)
+        from networksecurity.components.tracking import record_run
 
-            #loading training array and testing array 
-            train_arr = load_numpy_array_data(train_file_path)
-            test_arr = load_numpy_array_data(test_file_path)
-            
-            x_train, y_train, x_test, y_test = (
-                train_arr[:, :-1], 
-                train_arr[:, -1], 
-                test_arr[:, :-1], 
-                test_arr[:, -1]
-            )
-
-            model = self.model_trainer_config.model
-            model.fit(x_train, y_train)
-
-        except Exception as e:
-            raise NetworkSecurityException(e, sys) from e
-
-    
+        record_run(config, pipeline, report, self.data)
+        save_object(config.model_dir / PREPROCESSOR_FILE_NAME, pipeline[:-1])
+        save_object(config.model_dir / MODEL_FILE_NAME, pipeline[-1])
+        publish_metadata(config.model_dir, out)
+        return ModelTrainerArtifact(config.trained_model_file_path, train_metrics, test_metrics)

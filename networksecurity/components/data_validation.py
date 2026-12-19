@@ -1,121 +1,75 @@
-from networksecurity.entity.artifact_entity import DataIngestionArtifact,DataValidationArtifact
-
-from networksecurity.entity.config_entity import DataValidationConfig
-
-from networksecurity.exception.exception import NetworkSecurityException
-
-from networksecurity.logging.logger import logging
-
-from spipy.stats import ks_2samp
-
-from networksecurity.utils.main_utils.utils import read_yaml_file,write_yaml_file
-
 import pandas as pd
+from scipy.stats import chi2_contingency, fisher_exact
 
-import os, sys
-
-from networksecurity.constant.training_pipeline import SCHEMA_FILE_PATH
-
+from networksecurity.components.schema import read_csv, schema_columns
+from networksecurity.constant.training_pipeline import TARGET_COLUMN
+from networksecurity.entity.artifact_entity import DataValidationArtifact
+from networksecurity.utils.main_utils.utils import write_yaml_file
 
 
 class DataValidation:
-    def __init__(self,data_ingestion_artifact: DataIngestionArtifact,
-     data_validation_config: DataValidationConfig):
-        try:
-            self.data_ingestion_artifact = data_ingestion_artifact
-            self.data_validation_config = data_validation_config
-            self._schema_config = read_yaml_file(file_path=SCHEMA_FILE_PATH)
-        except Exception as e:
-            raise NetworkSecurityException(e, sys) from e 
+    def __init__(self, data_ingestion_artifact, data_validation_config):
+        self.data_ingestion_artifact = data_ingestion_artifact
+        self.data_validation_config = data_validation_config
 
-    @staticmethod
-    def read_data(file_path) -> pd.DataFrame:
-        try:
-            return pd.read_csv(file_path)
-        except Exception as e:
-            raise NetworkSecurityException(e, sys) from e
-        
+    def validate_number_of_columns(self, dataframe):
+        return dataframe.columns.is_unique and set(dataframe.columns) == set(schema_columns())
 
-    def validate_number_of_columns(self, dataframe: pd.DataFrame)-> bool:
-        try:
-            number_of_columns = len(self._schema_config["columns"])
-            logging.info(f"Required number of columns: {number_of_columns}")
-            logging.info(f"Dataframe has columns: {dataframe.columns}")
-            if len(dataframe.columns) == number_of_columns:
-                return True
-            return False
-        except Exception as e:
-            raise NetworkSecurityException(e, sys) from e
-
-    def detect_dataset_drift(self, base_df: pd.DataFrame, current_df: pd.DataFrame, threshold=0.05)-> bool:
-        try:
-            status = True
-            report = {}
-
-            for column in base_df.columnss:
-                d1 = base_df[column]
-                d2 = current_df[column]
-
-                
-                is_same_dist = ks_2samp(d1,d2)
-                if threshold <= is_same_dist.pvalue:
-                    is_found = False
-                else:
-                    is_found = True
-                    status = False
-                report.update({column:{
-                    "p_value":float(is_same_dist.pvalue),
-                    "drift_status":is_found
-                }})
-            
-            drift_report_file_path = self.data_validation_config.drift_report_file_path
-
-            os.makdirs(os.path.dirname(drift_report_file_path), exist_ok=True)  
-
-            write_yaml_file(file_path=drift_report_file_path, content=report)
-                  
-
-    def initiate_data_validation(self)->DataValidationArtifact:
-        try:
-            training_file_path = self.data_ingestion_artifact.training_file_path
-            testing_file_path = self.data_ingestion_artifact.testing_file_path
-
-            ## read the data from train and test file
-
-            train_dataframe = DataValidation.read_data(training_file_path)
-            test_dataframe = DataValidation.read_data(testing_file_path)
-             
-            # Validate number of columns 
-            status = self.validate_number_of_columns(dataframe=train_dataframe)
-            if not status:
-                raise Exception("Train dataframe does not contain all columns")
-
-            status = self.validate_number_of_columns(dataframe=test_dataframe)
-            if not status:
-                raise Exception("Test dataframe does not contain all columns")
-            ## lets check the data drift
-
-            status = self.detect_dataset_drift(base_df=train_dataframe, current_df=test_dataframe)
-            dir_path = os.path.dirname(self.data_validation_config.drift_report_file_path)
-            os.makedirs(dir_path, exist_ok=True)
-            
-            train_dataframe.to_csv(
-                self.data_validation_config.valid_train_file_path, index=False, header=True
+    def detect_dataset_drift(self, base_df, current_df, threshold=0.05):
+        """Compare categorical frequencies, including missingness, with Bonferroni correction."""
+        report = {}
+        for name in base_df:
+            table = (
+                pd.concat(
+                    [frame[name].fillna(99).value_counts() for frame in (base_df, current_df)],
+                    axis=1,
+                )
+                .fillna(0)
+                .astype(int)
+                .to_numpy()
+                .T
             )
-            test_dataframe.to_csv(
-                self.data_validation_config.valid_test_file_path, index=False, header=True
-            )
+            if table.shape[1] == 1:
+                method, p = "constant", 1.0
+            elif table.shape[1] == 2:
+                method, p = "fisher", fisher_exact(table).pvalue
+            else:
+                method, p = "chi_square", chi2_contingency(table).pvalue
+            adjusted = min(1.0, float(p) * len(base_df.columns))
+            report[name] = {
+                "method": method,
+                "p_value": float(p),
+                "adjusted_p": adjusted,
+                "drift_status": adjusted < threshold,
+            }
+        write_yaml_file(self.data_validation_config.drift_report_file_path, report)
+        return not any(item["drift_status"] for item in report.values())
 
-            data_validation_artifact = DataValidationArtifact(
-                validation_status=status,
-                valid_train_file_path=self.data_validation_config.valid_train_file_path,
-                valid_test_file_path=self.data_validation_config.valid_test_file_path,
-                invalid_train_file_path= None,
-                invalid_test_file_path= None,
-                drift_report_file_path=self.data_validation_config.drift_report_file_path
-            )
-        except Exception as e:
-            raise NetworkSecurityException(e, sys) from e
-
-    return data_validation_artifact
-    
+    def initiate_data_validation(self):
+        raw = self.data_ingestion_artifact
+        cfg = self.data_validation_config
+        train, test = read_csv(raw.train_file_path), read_csv(raw.test_file_path)
+        features = train.columns.drop(TARGET_COLUMN).tolist()
+        if train[features].isna().all().any():
+            raise ValueError("Training data contains an entirely missing feature")
+        if pd.concat([train, test]).duplicated(subset=features).any():
+            raise ValueError("Duplicate feature vectors within or across splits")
+        if any(part[TARGET_COLUMN].nunique() != 2 for part in (train, test)):
+            raise ValueError("Both splits must contain both classes")
+        passed = self.detect_dataset_drift(train, test)
+        paths = (
+            (cfg.valid_train_file_path, cfg.valid_test_file_path)
+            if passed
+            else (cfg.invalid_train_file_path, cfg.invalid_test_file_path)
+        )
+        paths[0].parent.mkdir(parents=True, exist_ok=True)
+        train.to_csv(paths[0], index=False)
+        test.to_csv(paths[1], index=False)
+        return DataValidationArtifact(
+            validation_status=passed,
+            valid_train_file_path=cfg.valid_train_file_path,
+            valid_test_file_path=cfg.valid_test_file_path,
+            invalid_train_file_path=None if passed else paths[0],
+            invalid_test_file_path=None if passed else paths[1],
+            drift_report_file_path=cfg.drift_report_file_path,
+        )

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhishGuard · Website classifier</title>
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/dashboard.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5.5v6C3.5 17 8 20.5 12 22c4-1.5 8.5-5 8.5-10.5v-6Z"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M4 20v-7m7 7V4m7 16V9"/></symbol>
+<symbol id="scan" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5m1-3h16"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h6"/></symbol>
+<symbol id="single" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 14h6"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M7 18H6a5 5 0 0 1-.5-10A6.5 6.5 0 0 1 18 9a4.5 4.5 0 0 1 0 9h-1M12 21V11m-4 4 4-4 4 4"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+</svg>
+<header><div class="wrap top">
+<a class="logo" href="/"><svg><use href="#shield"/></svg>PhishGuard</a>
+<nav><a href="#analyze"><svg><use href="#scan"/></svg>Analyzer</a><a href="#performance"><svg><use href="#chart"/></svg>Performance</a><a href="/docs" target="_blank" rel="noopener">API docs ↗</a></nav>
+<span id="health" class="pill">Connecting</span>
+</div></header>
+<main class="wrap">
+<section class="hero">
+<svg id="art" viewBox="0 0 540 240" aria-hidden="true">
+<defs>
+<radialGradient id="glow"><stop stop-color="#3fffc4" stop-opacity=".34"/><stop offset="1" stop-color="#16beab" stop-opacity="0"/></radialGradient>
+<linearGradient id="glass" x2=".7" y2="1"><stop stop-color="#80ffdc"/><stop offset="1" stop-color="#15b689"/></linearGradient>
+<pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r=".8" fill="#93feda" opacity=".3"/></pattern>
+</defs>
+<rect width="540" height="240" fill="url(#dots)"/><ellipse cx="325" cy="120" rx="215" ry="195" fill="url(#glow)"/>
+<g id="mesh" transform="translate(325 120) rotate(26)" stroke="#5feec8" stroke-width=".8" fill="none" opacity=".48"></g>
+<g transform="translate(325 120) rotate(-18)" fill="none" stroke="#7fffd7">
+<ellipse rx="211" ry="61" opacity=".6"/><ellipse rx="236" ry="81" stroke-dasharray="4 7" opacity=".5"/>
+<g fill="#9fffe2"><circle cx="-211" r="4"/><circle cx="189" cy="27" r="4"/><circle cx="126" cy="-52" r="3"/></g></g>
+<g transform="translate(325 120)"><path d="M0-66 57-43V-7Q55 40 0 68Q-55 40-57-7V-43Z" fill="#073f39" stroke="#54ecbf" stroke-width="2"/><path d="M0-58 50-38V-7Q47 35 0 59Q-47 35-50-7V-38Z" fill="url(#glass)"/><path d="M0-58 50-38V-7Q47 35 0 59Z" fill="#06795d" opacity=".21"/><path d="M-21-2-6 13 23-17" fill="none" stroke="#073d34" stroke-linecap="round" stroke-linejoin="round" stroke-width="10"/></g>
+</svg>
+<div class="intro"><div class="eyebrow" id="kicker">WEBSITE SECURITY</div>
+<h1 id="title">Phishing detection</h1><p id="subtitle">Analyze website features for signs of phishing.</p></div>
+</section>
+<div id="failure" role="alert" hidden></div>
+<div id="analyzer" class="layout">
+<section class="card">
+<div class="row"><h2>New analysis</h2><button class="link" id="example">Try example</button></div>
+<div class="switch"><button id="batch" aria-pressed="true"><svg><use href="#file"/></svg>Batch CSV</button><button id="single" aria-pressed="false"><svg><use href="#single"/></svg>Single record</button></div>
+<form id="form">
+<div id="batchPanel">
+<input type="file" id="fileInput" accept=".csv" hidden>
+<button id="drop" type="button"><span class="upload"><svg><use href="#upload"/></svg></span><strong id="filename">Drop a CSV file here</strong><span id="hint">or <b>browse files</b> to upload</span><small>Up to 5 MiB · 15,000 rows</small></button>
+<div class="fileline"><span>30 feature columns</span><a href="/sample.csv" download><svg><use href="#down"/></svg>Sample CSV</a></div>
+</div>
+<div id="singlePanel" hidden><p>Set all 30 feature codes or choose Try example to start.</p><div id="fields"></div></div>
+<div id="error" role="alert" hidden></div>
+<button class="primary" id="run"><svg><use href="#scan"/></svg><span>Run analysis</span></button>
+</form>
+</section>
+<aside class="card"><div class="row"><h2>Model overview</h2><span class="version" id="version"></span></div>
+<div class="model"><svg><use href="#shield"/></svg><div><strong id="modelName">Loading model</strong><small id="rows"></small></div></div>
+<div id="metrics"></div>
+<a class="more" href="#performance">View performance <svg><use href="#arrow"/></svg></a></aside>
+</div>
+<section class="card results" id="results" hidden tabindex="-1"><div class="row"><h2>Analysis results</h2><button id="download" class="link"><svg><use href="#down"/></svg>Download CSV</button></div>
+<div id="summary"></div><p>Score is the model’s vote for its prediction. A legitimate prediction does not guarantee safety.</p>
+<div class="scroll"><table><thead><tr><th>Record</th><th>Prediction</th><th>Score</th></tr></thead><tbody id="predictions"></tbody></table></div>
+<div class="row" id="pager"><button class="link" id="prev">← Previous</button><span id="page"></span><button class="link" id="next">Next →</button></div></section>
+<div class="layout" id="performance" hidden>
+<section class="card"><h2>Classifier comparison</h2><p id="cv"></p><div id="models"></div></section>
+<section class="card"><h2>Confusion matrix</h2><p>Actual rows × predicted columns</p><div id="matrix"></div><p id="correct"></p></section>
+<section class="card full"><h2>Feature importance</h2><p>Mean drop in macro F1 after shuffling each feature, in percentage points. Higher values indicate more influence.</p><div id="importance"></div><button id="expand" class="link">Show all features</button></section>
+</div>
+<footer><span>PhishGuard</span>Encoded website features only · No live URL scanning</footer>
+</main></body></html>
