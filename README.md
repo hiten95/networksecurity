@@ -8,6 +8,15 @@ PhishGuard classifies one record or a batch of CSV rows, shows the model vote fo
 
 > **Input matters.** PhishGuard accepts numeric feature codes. It does not visit URLs or extract features from websites. A predicted label is not a guarantee that a website is safe.
 
+![PhishGuard analyzer with batch CSV upload, single-record input and Random Forest metrics](docs/images/analyze.png)
+
+<details>
+<summary>See the model performance dashboard</summary>
+
+![Performance page with classifier rankings, confusion matrix and feature importance](docs/images/performance.png)
+
+</details>
+
 ## Quickstart
 
 Install **Python 3.13**, **Git**, and **uv**. The included CSV is enough to train and run the app locally. MongoDB, AWS, and Docker are optional.
@@ -70,6 +79,10 @@ The training pipeline fits a most-frequent imputer separately inside each fold. 
 ## Evaluation
 
 The reference run used 11,055 source rows. Removing 5,206 exact duplicates and setting aside 128 distinct rows with contradictory labels left 5,721 examples. The stratified split used 4,576 for training and 1,145 for testing.
+
+![MLflow evaluation report showing classifier comparison, top five features and holdout errors](docs/images/evaluation.png)
+
+Every successful training run generates its own [evaluation graphic](networksecurity/components/visualization.py). In MLflow, open **NetworkSecurity → Runs**, select a completed run, then choose **Artifacts → performance.png**. The chart uses that run’s scores and feature importance. The README shows the reference run.
 
 | Classifier | Mean validation macro F1 |
 | --- | ---: |

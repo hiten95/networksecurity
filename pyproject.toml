@@ -16,7 +16,16 @@ dependencies = [
 default-groups = ["dev", "training"]
 
 [dependency-groups]
-training = ["pymongo>=4.6,<5", "certifi", "requests", "mlflow", "dagshub"]
+training = [
+    "pymongo>=4.6,<5",
+    "certifi",
+    "requests",
+    "mlflow",
+    "matplotlib>=3.9",
+    "dagshub",
+    "graphene>=3.4,<4",
+    "graphql-core>=3.2,<3.3",
+]
 dev = ["pytest", "pytest-cov", "ruff", "httpx"]
 
 [build-system]

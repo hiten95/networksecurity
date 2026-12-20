@@ -57,7 +57,12 @@ def test_artifact_handoff(tmp_path, monkeypatch):
     assert predictor.predict(data.drop(columns=[c.TARGET_COLUMN])).shape == (100,)
     assert (run.model_dir / c.MODEL_FILE_NAME).is_file()
     out = artifact.trained_model_file_path.parent
-    assert utils.read_yaml_file(out / "version.yaml")["version"] == "1"
+    version = utils.read_yaml_file(out / "version.yaml")
+    assert version["version"] == "1"
+    chart = (out / "performance.png").read_bytes()
+    assert chart.startswith(b"\x89PNG\r\n\x1a\n")
+    logged = tmp_path / ".mlflow" / "artifacts" / version["run_id"] / "artifacts"
+    assert (logged / "performance.png").read_bytes() == chart
     scores = utils.read_yaml_file(out / "evaluation.yaml")
     assert scores["winner"] == "DecisionTree"
     assert np.sum(scores["confusion_matrix"]) == 20

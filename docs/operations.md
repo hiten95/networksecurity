@@ -27,10 +27,10 @@ From the project root, replace the example directory with a completed data prepa
 
 ```powershell
 uv run --locked python train_model.py Artifacts/20261219_102208_405899
-uv run --locked mlflow ui --backend-store-uri sqlite:///./.mlflow/tracking.db --host 127.0.0.1
+uv run --locked mlflow ui --backend-store-uri sqlite:///./.mlflow/tracking.db --host 127.0.0.1 --port 5001
 ```
 
-Open http://127.0.0.1:5000 and select NetworkSecurity. The registry and experiment
+Open http://127.0.0.1:5001 and select NetworkSecurity. The registry and experiment
 artifacts live under .mlflow on this computer. Each successful run registers a
 new version and replaces the three serving files in final_model. Use only trusted
 local model files. Running main.py also refreshes data from MongoDB first.
@@ -41,7 +41,8 @@ is refitted on the training split before holdout evaluation. In the new
 Artifacts/<run>/model_trainer folder, evaluation.yaml records each grid,
 scores and a confusion matrix (actual rows, predicted columns, order -1, 1).
 importance.csv measures holdout macro F1 loss after shuffling each feature
-five times. version.yaml identifies the registry version and run.
+five times. Open Artifacts → performance.png in the completed MLflow run to see
+the generated chart, also saved next to evaluation.yaml. version.yaml identifies the registry version and run.
 Repeated tuning against these results requires a fresh independent test set.
 
 ## Run the PhishGuard dashboard

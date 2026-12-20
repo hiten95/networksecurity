@@ -12,6 +12,8 @@ def record_run(config, pipeline, report, data):
     import mlflow.sklearn
     from mlflow.tracking import MlflowClient
 
+    from networksecurity.components.visualization import render_performance
+
     root = (config.model_dir.parent / ".mlflow").resolve()
     root.mkdir(exist_ok=True, parents=True)
     uri = f"sqlite:///{(root / 'tracking.db').as_posix()}"
@@ -48,6 +50,7 @@ def record_run(config, pipeline, report, data):
             skops_trusted_types=["numpy.dtype", "sklearn.tree._tree.Tree"],
             pip_requirements=[f"{p}=={version(p)}" for p in packages],
         )
+        render_performance(report, out)
         client.log_artifacts(run_id, str(out))
         if not client.search_registered_models(filter_string=f"name = '{NAME}'"):
             client.create_registered_model(NAME)
